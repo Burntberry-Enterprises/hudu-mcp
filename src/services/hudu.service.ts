@@ -84,29 +84,74 @@ export class HuduService {
     return client.assets.list(params);
   }
 
-  async getAsset(id: number): Promise<any> {
+  // Hudu scopes every single-asset operation under a company —
+  // /api/v1/companies/{company_id}/assets[/{id}] — and only the list endpoint
+  // (/api/v1/assets) is global. The vendored SDK's AssetsResource uses the
+  // unscoped paths for get/create/update/delete/archive, so they 404. Those
+  // calls are issued here instead, through the SDK's authenticated,
+  // rate-limited http client.
+  private async assetRequest(path: string, options?: any): Promise<any> {
     const client = await this.ensureClient();
-    return client.assets.get(id);
+    return (client as any).httpClient.request(path, options);
+  }
+
+  // The list endpoint accepts ?id=, so an asset's company can be looked up when
+  // the caller only knows the asset id. Keeps company_id optional on the tools.
+  private async resolveAssetCompanyId(id: number): Promise<number> {
+    const client = await this.ensureClient();
+    const matches = await client.assets.list({ id } as any);
+    const companyId = matches?.[0]?.company_id;
+    if (!companyId) {
+      throw new Error(`Asset ${id} not found, so its company could not be determined`);
+    }
+    return companyId;
+  }
+
+  // Hudu rejects custom_fields unless it is an array of objects
+  // ("custom_fields must be an array of objects (use [ ] not { })"). The tools
+  // accept the friendlier single-object form, so wrap it here.
+  private static normalizeCustomFields(asset: any): any {
+    const fields = asset?.custom_fields;
+    if (!fields || Array.isArray(fields)) return asset;
+    return { ...asset, custom_fields: [fields] };
+  }
+
+  async getAsset(id: number, companyId?: number): Promise<any> {
+    const company = companyId ?? (await this.resolveAssetCompanyId(id));
+    const response = await this.assetRequest(`/api/v1/companies/${company}/assets/${id}`);
+    return response.asset;
   }
 
   async createAsset(data: any): Promise<any> {
-    const client = await this.ensureClient();
-    return client.assets.create(data);
+    const { company_id: company, ...asset } = data ?? {};
+    if (!company) {
+      throw new Error('company_id is required to create an asset');
+    }
+    const response = await this.assetRequest(`/api/v1/companies/${company}/assets`, {
+      method: 'POST',
+      body: { asset: HuduService.normalizeCustomFields(asset) }
+    });
+    return response.asset;
   }
 
   async updateAsset(id: number, data: any): Promise<any> {
-    const client = await this.ensureClient();
-    return client.assets.update(id, data);
+    const { company_id: given, ...asset } = data ?? {};
+    const company = given ?? (await this.resolveAssetCompanyId(id));
+    const response = await this.assetRequest(`/api/v1/companies/${company}/assets/${id}`, {
+      method: 'PUT',
+      body: { asset: HuduService.normalizeCustomFields(asset) }
+    });
+    return response.asset;
   }
 
-  async deleteAsset(id: number): Promise<void> {
-    const client = await this.ensureClient();
-    await client.assets.delete(id);
+  async deleteAsset(id: number, companyId?: number): Promise<void> {
+    const company = companyId ?? (await this.resolveAssetCompanyId(id));
+    await this.assetRequest(`/api/v1/companies/${company}/assets/${id}`, { method: 'DELETE' });
   }
 
-  async archiveAsset(id: number): Promise<void> {
-    const client = await this.ensureClient();
-    await client.assets.archive(id);
+  async archiveAsset(id: number, companyId?: number): Promise<void> {
+    const company = companyId ?? (await this.resolveAssetCompanyId(id));
+    await this.assetRequest(`/api/v1/companies/${company}/assets/${id}/archive`, { method: 'PUT' });
   }
 
   // Asset Layouts
