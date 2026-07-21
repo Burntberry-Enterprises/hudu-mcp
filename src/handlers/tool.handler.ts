@@ -64,7 +64,7 @@ export class HuduToolHandler {
         const r = await s.listAssets(a); return { result: r, message: `Found ${r.length} assets` };
       }],
       ['hudu_get_asset', async (a) => {
-        const r = await s.getAsset(a.id); return { result: r, message: 'Asset retrieved successfully' };
+        const r = await s.getAsset(a.id, a.company_id); return { result: r, message: 'Asset retrieved successfully' };
       }],
       ['hudu_create_asset', async (a) => {
         const r = await s.createAsset(a); return { result: r, message: 'Asset created successfully' };
@@ -74,10 +74,10 @@ export class HuduToolHandler {
         const r = await s.updateAsset(id, data); return { result: r, message: `Asset ${id} updated successfully` };
       }],
       ['hudu_delete_asset', async (a) => {
-        await s.deleteAsset(a.id); return { result: null, message: `Asset ${a.id} deleted successfully` };
+        await s.deleteAsset(a.id, a.company_id); return { result: null, message: `Asset ${a.id} deleted successfully` };
       }],
       ['hudu_archive_asset', async (a) => {
-        await s.archiveAsset(a.id); return { result: null, message: `Asset ${a.id} archived successfully` };
+        await s.archiveAsset(a.id, a.company_id); return { result: null, message: `Asset ${a.id} archived successfully` };
       }],
 
       // Asset Layouts

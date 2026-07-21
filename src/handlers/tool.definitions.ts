@@ -184,7 +184,10 @@ export const TOOL_DEFINITIONS: McpTool[] = [
     description: 'Get an asset by ID',
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'number', description: 'Asset ID' } },
+      properties: {
+        id: { type: 'number', description: 'Asset ID' },
+        company_id: { type: 'number', description: 'Company ID that owns the asset. Optional — looked up automatically when omitted, at the cost of one extra request.' }
+      },
       required: ['id']
     }
   },
@@ -214,7 +217,7 @@ export const TOOL_DEFINITIONS: McpTool[] = [
       properties: {
         id: { type: 'number', description: 'Asset ID' },
         name: { type: 'string', description: 'Asset name' },
-        company_id: { type: 'number', description: 'Company ID' },
+        company_id: { type: 'number', description: 'Company ID that owns the asset. Optional — looked up automatically when omitted, at the cost of one extra request.' },
         asset_layout_id: { type: 'number', description: 'Asset layout ID' },
         primary_serial: { type: 'string', description: 'Serial number' },
         primary_model: { type: 'string', description: 'Model' },
@@ -240,7 +243,10 @@ export const TOOL_DEFINITIONS: McpTool[] = [
     },
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'number', description: 'Asset ID' } },
+      properties: {
+        id: { type: 'number', description: 'Asset ID' },
+        company_id: { type: 'number', description: 'Company ID that owns the asset. Optional — looked up automatically when omitted, at the cost of one extra request.' }
+      },
       required: ['id']
     }
   },
@@ -259,7 +265,10 @@ export const TOOL_DEFINITIONS: McpTool[] = [
     },
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'number', description: 'Asset ID' } },
+      properties: {
+        id: { type: 'number', description: 'Asset ID' },
+        company_id: { type: 'number', description: 'Company ID that owns the asset. Optional — looked up automatically when omitted, at the cost of one extra request.' }
+      },
       required: ['id']
     }
   },
