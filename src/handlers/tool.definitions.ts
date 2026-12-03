@@ -184,7 +184,10 @@ export const TOOL_DEFINITIONS: McpTool[] = [
     description: 'Get an asset by ID',
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'number', description: 'Asset ID' } },
+      properties: {
+        id: { type: 'number', description: 'Asset ID' },
+        company_id: { type: 'number', description: 'Company ID that owns the asset. Optional — looked up automatically when omitted, at the cost of one extra request.' }
+      },
       required: ['id']
     }
   },
@@ -214,7 +217,7 @@ export const TOOL_DEFINITIONS: McpTool[] = [
       properties: {
         id: { type: 'number', description: 'Asset ID' },
         name: { type: 'string', description: 'Asset name' },
-        company_id: { type: 'number', description: 'Company ID' },
+        company_id: { type: 'number', description: 'Company ID that owns the asset. Optional — looked up automatically when omitted, at the cost of one extra request.' },
         asset_layout_id: { type: 'number', description: 'Asset layout ID' },
         primary_serial: { type: 'string', description: 'Serial number' },
         primary_model: { type: 'string', description: 'Model' },
@@ -240,7 +243,10 @@ export const TOOL_DEFINITIONS: McpTool[] = [
     },
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'number', description: 'Asset ID' } },
+      properties: {
+        id: { type: 'number', description: 'Asset ID' },
+        company_id: { type: 'number', description: 'Company ID that owns the asset. Optional — looked up automatically when omitted, at the cost of one extra request.' }
+      },
       required: ['id']
     }
   },
@@ -259,7 +265,10 @@ export const TOOL_DEFINITIONS: McpTool[] = [
     },
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'number', description: 'Asset ID' } },
+      properties: {
+        id: { type: 'number', description: 'Asset ID' },
+        company_id: { type: 'number', description: 'Company ID that owns the asset. Optional — looked up automatically when omitted, at the cost of one extra request.' }
+      },
       required: ['id']
     }
   },
@@ -470,6 +479,19 @@ export const TOOL_DEFINITIONS: McpTool[] = [
         draft: { type: 'boolean', description: 'Draft status' }
       },
       required: ['id']
+    }
+  },
+  {
+    name: 'hudu_edit_article',
+    description: 'Edit part of a knowledge base article: replaces old_text with new_text in its HTML content. old_text must occur exactly once, or nothing is changed. Prefer this over hudu_update_article for changes to an existing article.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'number', description: 'Article ID' },
+        old_text: { type: 'string', description: 'Exact HTML to replace; must occur exactly once in the article content' },
+        new_text: { type: 'string', description: 'Replacement HTML; empty deletes old_text' }
+      },
+      required: ['id', 'old_text', 'new_text']
     }
   },
   {

@@ -63,7 +63,7 @@ export class HuduToolHandler {
         const r = await s.listAssets(a); return { result: r, message: `Found ${r.length} assets` };
       }],
       ['hudu_get_asset', async (a) => {
-        const r = await s.getAsset(a.id); return { result: r, message: 'Asset retrieved successfully' };
+        const r = await s.getAsset(a.id, a.company_id); return { result: r, message: 'Asset retrieved successfully' };
       }],
       ['hudu_create_asset', async (a) => {
         const r = await s.createAsset(a); return { result: r, message: 'Asset created successfully' };
@@ -73,10 +73,10 @@ export class HuduToolHandler {
         const r = await s.updateAsset(id, data); return { result: r, message: `Asset ${id} updated successfully` };
       }],
       ['hudu_delete_asset', async (a) => {
-        await s.deleteAsset(a.id); return { result: null, message: `Asset ${a.id} deleted successfully` };
+        await s.deleteAsset(a.id, a.company_id); return { result: null, message: `Asset ${a.id} deleted successfully` };
       }],
       ['hudu_archive_asset', async (a) => {
-        await s.archiveAsset(a.id); return { result: null, message: `Asset ${a.id} archived successfully` };
+        await s.archiveAsset(a.id, a.company_id); return { result: null, message: `Asset ${a.id} archived successfully` };
       }],
 
       // Asset Layouts
@@ -125,6 +125,10 @@ export class HuduToolHandler {
       ['hudu_update_article', async (a) => {
         const { id, ...data } = a;
         const r = await s.updateArticle(id, data); return { result: r, message: `Article ${id} updated successfully` };
+      }],
+      ['hudu_edit_article', async (a) => {
+        const r = await s.editArticle(a.id, a.old_text, a.new_text);
+        return { result: { id: r?.id, name: r?.name, url: r?.url, updated_at: r?.updated_at }, message: `Article ${a.id} edited` };
       }],
       ['hudu_delete_article', async (a) => {
         await s.deleteArticle(a.id); return { result: null, message: `Article ${a.id} deleted successfully` };
