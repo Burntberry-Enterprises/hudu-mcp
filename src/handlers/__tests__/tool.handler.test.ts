@@ -62,6 +62,7 @@ const mockClient = vi.hoisted(() => ({
     update: vi.fn(),
     delete: vi.fn(),
   },
+  httpClient: { request: vi.fn() },
   folders: { list: vi.fn() },
   procedures: { list: vi.fn() },
   activityLogs: { list: vi.fn() },
@@ -200,40 +201,67 @@ describe('HuduToolHandler - callTool dispatch, per domain', () => {
       expect(parsed.message).toBe('Found 1 assets');
     });
 
-    it('hudu_get_asset fetches by id', async () => {
-      mockClient.assets.get.mockResolvedValue({ id: 11 });
+    // Single-asset operations are company-scoped (fix 2143332): they go through
+    // the SDK's httpClient against /api/v1/companies/{company}/assets, not the
+    // SDK's unscoped AssetsResource methods.
+    it('hudu_get_asset looks up the company, then fetches the scoped path', async () => {
+      mockClient.assets.list.mockResolvedValue([{ id: 11, company_id: 5 }]);
+      mockClient.httpClient.request.mockResolvedValue({ asset: { id: 11 } });
       const handler = makeHandler();
       const { parsed } = await callAndParse(handler, 'hudu_get_asset', { id: 11 });
-      expect(mockClient.assets.get).toHaveBeenCalledWith(11);
+      expect(mockClient.assets.list).toHaveBeenCalledWith({ id: 11 });
+      expect(mockClient.httpClient.request).toHaveBeenCalledWith('/api/v1/companies/5/assets/11', undefined);
       expect(parsed.data).toEqual({ id: 11 });
     });
 
-    it('hudu_create_asset forwards the full body (no id to strip)', async () => {
-      mockClient.assets.create.mockResolvedValue({ id: 20, name: 'Server 1' });
+    it('hudu_get_asset skips the lookup when company_id is given', async () => {
+      mockClient.httpClient.request.mockResolvedValue({ asset: { id: 11 } });
       const handler = makeHandler();
-      const { parsed } = await callAndParse(handler, 'hudu_create_asset', { name: 'Server 1', company_id: 5 });
-      expect(mockClient.assets.create).toHaveBeenCalledWith({ name: 'Server 1', company_id: 5 });
+      await callAndParse(handler, 'hudu_get_asset', { id: 11, company_id: 7 });
+      expect(mockClient.assets.list).not.toHaveBeenCalled();
+      expect(mockClient.httpClient.request).toHaveBeenCalledWith('/api/v1/companies/7/assets/11', undefined);
+    });
+
+    it('hudu_create_asset posts under the company and wraps object custom_fields', async () => {
+      mockClient.httpClient.request.mockResolvedValue({ asset: { id: 20, name: 'Server 1' } });
+      const handler = makeHandler();
+      const { parsed } = await callAndParse(handler, 'hudu_create_asset', { name: 'Server 1', company_id: 5, custom_fields: { ip: '10.0.0.1' } });
+      expect(mockClient.httpClient.request).toHaveBeenCalledWith('/api/v1/companies/5/assets', {
+        method: 'POST',
+        body: { asset: { name: 'Server 1', custom_fields: [{ ip: '10.0.0.1' }] } },
+      });
       expect(parsed.data).toEqual({ id: 20, name: 'Server 1' });
     });
 
-    it('hudu_update_asset splits id from the body', async () => {
-      mockClient.assets.update.mockResolvedValue({ id: 20, name: 'Server 1 Renamed' });
+    it('hudu_update_asset PUTs the scoped path without id or company_id in the body', async () => {
+      mockClient.httpClient.request.mockResolvedValue({ asset: { id: 20, name: 'Server 1 Renamed' } });
       const handler = makeHandler();
-      const { parsed } = await callAndParse(handler, 'hudu_update_asset', { id: 20, name: 'Server 1 Renamed' });
-      expect(mockClient.assets.update).toHaveBeenCalledWith(20, { name: 'Server 1 Renamed' });
+      const { parsed } = await callAndParse(handler, 'hudu_update_asset', { id: 20, company_id: 5, name: 'Server 1 Renamed' });
+      expect(mockClient.httpClient.request).toHaveBeenCalledWith('/api/v1/companies/5/assets/20', {
+        method: 'PUT',
+        body: { asset: { name: 'Server 1 Renamed' } },
+      });
       expect(parsed.message).toBe('Asset 20 updated successfully');
     });
 
-    it('hudu_delete_asset and hudu_archive_asset call the matching client methods', async () => {
-      mockClient.assets.delete.mockResolvedValue(undefined);
-      mockClient.assets.archive.mockResolvedValue(undefined);
+    it('hudu_delete_asset and hudu_archive_asset hit the scoped paths', async () => {
+      mockClient.httpClient.request.mockResolvedValue({});
       const handler = makeHandler();
 
-      await callAndParse(handler, 'hudu_delete_asset', { id: 8 });
-      expect(mockClient.assets.delete).toHaveBeenCalledWith(8);
+      await callAndParse(handler, 'hudu_delete_asset', { id: 8, company_id: 5 });
+      expect(mockClient.httpClient.request).toHaveBeenCalledWith('/api/v1/companies/5/assets/8', { method: 'DELETE' });
 
-      await callAndParse(handler, 'hudu_archive_asset', { id: 8 });
-      expect(mockClient.assets.archive).toHaveBeenCalledWith(8);
+      await callAndParse(handler, 'hudu_archive_asset', { id: 8, company_id: 5 });
+      expect(mockClient.httpClient.request).toHaveBeenCalledWith('/api/v1/companies/5/assets/8/archive', { method: 'PUT' });
+    });
+
+    it('an asset id with no match reports that its company could not be determined', async () => {
+      mockClient.assets.list.mockResolvedValue([]);
+      const handler = makeHandler();
+      const result = await handler.callTool('hudu_get_asset', { id: 999 });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain('Asset 999 not found');
+      expect(mockClient.httpClient.request).not.toHaveBeenCalled();
     });
   });
 
@@ -295,6 +323,29 @@ describe('HuduToolHandler - callTool dispatch, per domain', () => {
   });
 
   describe('articles', () => {
+    it('hudu_edit_article replaces exactly one span and writes the whole body once', async () => {
+      mockClient.articles.get.mockResolvedValue({ id: 3, content: '<p>a</p><p>b</p>' });
+      mockClient.articles.update.mockResolvedValue({ id: 3, name: 'Runbook', url: 'u', updated_at: 't', content: 'x' });
+      const handler = makeHandler();
+      const { parsed } = await callAndParse(handler, 'hudu_edit_article', { id: 3, old_text: '<p>a</p>', new_text: '<p>$& z</p>' });
+      expect(mockClient.articles.update).toHaveBeenCalledTimes(1);
+      expect(mockClient.articles.update).toHaveBeenCalledWith(3, { content: '<p>$& z</p><p>b</p>' });
+      expect(parsed.data).toEqual({ id: 3, name: 'Runbook', url: 'u', updated_at: 't' });
+    });
+
+    it.each([
+      ['absent', '<p>zz</p>', '0 times'],
+      ['repeated', '<p>b</p>', '2 times'],
+      ['empty', '', 'must not be empty'],
+    ])('hudu_edit_article refuses %s old_text and writes nothing', async (_label, oldText, message) => {
+      mockClient.articles.get.mockResolvedValue({ id: 3, content: '<p>a</p><p>b</p><p>b</p>' });
+      const handler = makeHandler();
+      const result = await handler.callTool('hudu_edit_article', { id: 3, old_text: oldText, new_text: 'y' });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain(message);
+      expect(mockClient.articles.update).not.toHaveBeenCalled();
+    });
+
     it('covers list/get/create/update/delete/archive', async () => {
       mockClient.articles.list.mockResolvedValue([{ id: 1 }, { id: 2 }]);
       mockClient.articles.get.mockResolvedValue({ id: 1, name: 'Runbook' });

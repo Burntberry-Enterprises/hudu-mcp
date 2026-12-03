@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockClient = vi.hoisted(() => ({
   companies: { list: vi.fn(), get: vi.fn() },
   assets: { list: vi.fn(), get: vi.fn() },
+  httpClient: { request: vi.fn() },
   articles: { list: vi.fn(), get: vi.fn() },
 }));
 
@@ -80,7 +81,8 @@ describe('HuduResourceHandler - readResource', () => {
   });
 
   it('falls back to "Unknown" in the description when the record has no name', async () => {
-    mockClient.assets.get.mockResolvedValue({ id: 9 });
+    mockClient.assets.list.mockResolvedValue([{ id: 9, company_id: 5 }]);
+    mockClient.httpClient.request.mockResolvedValue({ asset: { id: 9 } });
     const handler = makeHandler();
     const content = await handler.readResource('hudu://assets/9');
     const body = JSON.parse(content.text as string);
