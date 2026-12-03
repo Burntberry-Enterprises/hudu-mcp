@@ -222,6 +222,16 @@ export class HuduService {
     return client.articles.update(id, data);
   }
 
+  /** Replace exactly one occurrence of oldText in the article's content. Hudu has no partial update, so this reads, replaces and writes the whole body. */
+  async editArticle(id: number, oldText: string, newText: string): Promise<any> {
+    if (!oldText) throw new Error('old_text must not be empty');
+    const article = await this.getArticle(id);
+    const content: string = article?.content ?? '';
+    const count = content.split(oldText).length - 1;
+    if (count !== 1) throw new Error(`old_text occurs ${count} times in article ${id}; it must occur exactly once`);
+    return this.updateArticle(id, { content: content.replace(oldText, () => newText) });
+  }
+
   async deleteArticle(id: number): Promise<void> {
     const client = await this.ensureClient();
     await client.articles.delete(id);

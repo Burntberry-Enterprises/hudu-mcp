@@ -482,6 +482,19 @@ export const TOOL_DEFINITIONS: McpTool[] = [
     }
   },
   {
+    name: 'hudu_edit_article',
+    description: 'Edit part of a knowledge base article: replaces old_text with new_text in its HTML content. old_text must occur exactly once, or nothing is changed. Prefer this over hudu_update_article for changes to an existing article.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'number', description: 'Article ID' },
+        old_text: { type: 'string', description: 'Exact HTML to replace; must occur exactly once in the article content' },
+        new_text: { type: 'string', description: 'Replacement HTML; empty deletes old_text' }
+      },
+      required: ['id', 'old_text', 'new_text']
+    }
+  },
+  {
     name: 'hudu_delete_article',
     description:
       '⚠ DESTRUCTIVE — IRREVERSIBLE. Permanently deletes a knowledge base article and all ' +

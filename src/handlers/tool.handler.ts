@@ -126,6 +126,10 @@ export class HuduToolHandler {
         const { id, ...data } = a;
         const r = await s.updateArticle(id, data); return { result: r, message: `Article ${id} updated successfully` };
       }],
+      ['hudu_edit_article', async (a) => {
+        const r = await s.editArticle(a.id, a.old_text, a.new_text);
+        return { result: { id: r?.id, name: r?.name, url: r?.url, updated_at: r?.updated_at }, message: `Article ${a.id} edited` };
+      }],
       ['hudu_delete_article', async (a) => {
         await s.deleteArticle(a.id); return { result: null, message: `Article ${a.id} deleted successfully` };
       }],
